@@ -1,0 +1,38 @@
+import configparser
+import os
+from datetime import datetime
+
+
+CONFIG_PATH = os.path.join(os.path.dirname(__file__), '..', 'config', 'settings.ini')
+
+def load_config():
+    """Carga y devuelve la configuración del archivo settings.ini."""
+    config = configparser.ConfigParser()
+    
+    if not os.path.exists(CONFIG_PATH):
+        print(f"ERROR: No se encontró el archivo de configuración en {CONFIG_PATH}")
+        return None
+        
+    config.read(CONFIG_PATH)
+    return config
+
+def get_report_metadata():
+    """Ejemplo de función que usa la configuración cargada."""
+    config = load_config()
+    if not config:
+        return {}
+        
+    
+    role = config['GENERAL']['REPORTING_ROLE']
+    init_msg = config['SCM_MESSAGES']['INIT_MESSAGE']
+    
+    print(f"Cargado - Rol de Reporte: {role}")
+    print(f"Cargado - Mensaje Inicial: {init_msg}")
+    
+   
+    default_days = int(config['GENERAL']['DEFAULT_DUE_DAYS'])
+    print(f"Cargado - Días por defecto para vencimiento: {default_days} días.")
+
+
+if __name__ == '__main__':
+    get_report_metadata()

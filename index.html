@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Gestión de Cambios (SGC) - ACS</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="Style.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'primary-blue': '#0d6efd',
+                        'success-green': '#198754',
+                        'config-orange': '#ff7c00', 
+                        'config-gray': '#495057',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f7f9fc;
+        }
+
+        .task-item {
+            transition: all 0.3s ease;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+            border-radius: 0.75rem;
+            margin-bottom: 0.75rem;
+            border-left: 6px solid;
+        }
+
+        .task-pending {
+            border-left-color: var(--primary-blue);
+            background-color: white;
+        }
+
+            .task-pending:hover {
+                background-color: #e9f0ff;
+            }
+
+        .task-completed {
+            border-left-color: var(--success-green);
+            background-color: #e2f9e9; 
+            opacity: 0.9;
+        }
+
+            .task-completed .task-title {
+                color: #6c757d;
+                text-decoration: line-through;
+            }
+
+        .log-item {
+            border-bottom: 1px dashed #e0e0e0;
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <header class="mb-10 border-b pb-4">
+        <h1 class="text-3xl font-extrabold text-config-gray mb-1">
+            <i class="bi bi-gear-fill text-primary-blue mr-2"></i> Sistema de Gestión de Cambios <span class="text-primary-blue text-base"></span>
+        </h1>
+        <p class="text-gray-600">Simulación práctica de la **Administración de Configuración de Software (ACS)** y control de cambios.</p>
+    </header>
+
+    <div class="flex flex-col lg:flex-row gap-8 max-w-7xl mx-auto">
+
+        <div class="lg:w-2/3">
+            <div class="flex justify-between items-center mb-4 border-b pb-3">
+                <h2 class="text-2xl font-semibold text-gray-800"> Elementos de Configuración (Tareas)</h2>
+                <div class="flex space-x-4 text-sm font-medium text-gray-600">
+                    <span id="totalTasksCount" class="bg-gray-200 px-3 py-1 rounded-full"><i class="bi bi-list-task mr-1"></i> Total ECs: 0</span>
+                    <span id="pendingTasksCount" class="bg-primary-blue/20 text-primary-blue px-3 py-1 rounded-full"><i class="bi bi-clock-fill mr-1"></i> Pendientes: 0</span>
+                </div>
+            </div>
+
+            <div class="mb-4 flex space-x-2">
+                <button onclick="setFilter('all')" id="filter-all" class="filter-btn bg-primary-blue text-white py-1 px-3 rounded-full text-sm transition">Todas las ECs</button>
+                <button onclick="setFilter('pending')" id="filter-pending" class="filter-btn bg-gray-200 text-gray-700 hover:bg-gray-300 py-1 px-3 rounded-full text-sm transition">ECs Pendientes</button>
+                <button onclick="setFilter('completed')" id="filter-completed" class="filter-btn bg-gray-200 text-gray-700 hover:bg-gray-300 py-1 px-3 rounded-full text-sm transition">ECs Aprobadas</button>
+            </div>
+
+            <div id="taskList" class="space-y-3">
+            </div>
+
+            <div class="bg-white p-6 rounded-xl shadow-lg mt-8">
+                <h2 class="text-xl font-semibold text-gray-800 mb-4">📝 Registrar Nuevo Elemento de Configuración</h2>
+                <form id="taskForm" onsubmit="addTask(event)" class="space-y-4">
+                    <div>
+                        <label for="title" class="block text-sm font-medium text-gray-700">Título del EC</label>
+                        <input type="text" id="title" class="mt-1 block w-full rounded-lg border border-gray-300 p-2 focus:ring-primary-blue focus:border-primary-blue transition" required>
+                    </div>
+                    <div>
+                        <label for="description" class="block text-sm font-medium text-gray-700">Justificación del Cambio / Descripción (Opcional)</label>
+                        <textarea id="description" rows="2" class="mt-1 block w-full rounded-lg border border-gray-300 p-2 focus:ring-primary-blue focus:border-primary-blue transition"></textarea>
+                    </div>
+                    <div>
+                        <label for="dueDate" class="block text-sm font-medium text-gray-700">Fecha de Implementación (Límite)</label>
+                        <input type="date" id="dueDate" class="mt-1 block w-full rounded-lg border border-gray-300 p-2 focus:ring-primary-blue focus:border-primary-blue transition" required>
+                    </div>
+                    <button type="submit" class="w-full bg-primary-blue text-white py-2 px-4 rounded-lg hover:bg-blue-700 font-bold transition duration-200">
+                        <i class="bi bi-save-fill mr-2"></i> Proponer EC a la Línea Base
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <div class="lg:w-1/3">
+            <div class="bg-white p-6 rounded-xl shadow-lg h-full">
+                <h2 class="text-xl font-semibold text-config-orange mb-4"><i class="bi bi-journals mr-2"></i> Registro de Versiones SCM</h2>
+                <div id="scmLog" class="text-sm space-y-3 overflow-y-auto max-h-[70vh]">
+                    <p class="text-gray-500">Iniciando sistema... Los cambios se documentan aquí.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="messageBox" class="fixed bottom-4 right-4 p-3 bg-red-600 text-white rounded-lg shadow-xl hidden transition-all duration-300 z-50"></div>
+
+    <script>
+        let tasks = [
+            
+            { id: 1, title: "Planificar reunión de ACS", description: "Preparar la agenda y los roles.", dueDate: new Date().toISOString().slice(0, 10), isCompleted: false },
+            { id: 2, title: "Implementar login de usuario", description: "Crear la vista y el controlador para autenticación.", dueDate: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10), isCompleted: false },
+            { id: 3, title: "Revisar estilos de la UI (COMPLETADO)", description: "Asegurar que el diseño sea responsive.", dueDate: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10), isCompleted: true }
+        ];
+        let nextId = tasks.length > 0 ? Math.max(...tasks.map(t => t.id)) + 1 : 1;
+        let currentFilter = 'all';
+        let scmLogs = []; 
+        const TaskValidatorBLL = {
+            validateNewTask: (title, dueDate) => {
+                if (!title || !dueDate) {
+                    return { success: false, message: 'El título y la fecha límite son obligatorios.' };
+                }
+                const today = new Date().setHours(0, 0, 0, 0);
+                const due = new Date(dueDate).setHours(0, 0, 0, 0);
+
+                if (due < today) {
+                    return { success: false, message: 'La fecha límite no puede ser en el pasado. ¡La planificación debe ser futura!' };
+                }
+                return { success: true };
+            }
+        };
+
+        const SCM_LoggerBLL = {
+            logAction: (role, action, justification, taskTitle) => {
+                const timestamp = new Date().toLocaleString();
+                const logEntry = `[${timestamp}] **${role}** | **${action}**: ${taskTitle} | *Justificación:* ${justification}`;
+                console.log(`[ACS - Commit] ${logEntry}`);
+
+                // Almacenar y renderizar en la UI
+                scmLogs.unshift({ timestamp, role, action, justification, taskTitle });
+                renderLogs();
+            }
+        };
+
+
+        function renderLogs() {
+            const scmLogDiv = document.getElementById('scmLog');
+            scmLogDiv.innerHTML = '';
+
+            scmLogs.forEach(log => {
+                const icon = log.action.includes('Añadir') ? 'bi-plus-circle' : (log.action.includes('marcada como Completada') ? 'bi-check2-square' : (log.action.includes('Reabierta') ? 'bi-arrow-counterclockwise' : 'bi-trash'));
+                const color = log.action.includes('Eliminar') ? 'text-red-600' : (log.action.includes('Completada') ? 'text-success-green' : 'text-primary-blue');
+
+                const logElement = `
+                        <div class="log-item py-2">
+                            <p class="text-xs font-bold ${color} flex items-center mb-1">
+                                <i class="bi ${icon} mr-2"></i> ${log.action}
+                            </p>
+                            <p class="text-xs text-gray-800 font-medium truncate">EC: ${log.taskTitle}</p>
+                            <p class="text-xs text-gray-500 mt-0.5 italic">Rol: ${log.role} | ${new Date(log.timestamp).toLocaleTimeString()}</p>
+                        </div>
+                    `;
+                scmLogDiv.innerHTML += logElement;
+            });
+        }
+
+        function showMessage(message, type = 'info') {
+            
+            const messageBox = document.getElementById('messageBox');
+            messageBox.textContent = message;
+            messageBox.className = 'fixed bottom-4 right-4 p-3 text-white rounded-lg shadow-xl transition-all duration-300 z-50';
+
+            switch (type) {
+                case 'success':
+                    messageBox.classList.add('bg-success-green');
+                    break;
+                case 'warning':
+                    messageBox.classList.add('bg-config-orange');
+                    break;
+                case 'error':
+                    messageBox.classList.add('bg-red-600');
+                    break;
+                default:
+                    messageBox.classList.add('bg-primary-blue');
+            }
+
+            messageBox.classList.remove('hidden');
+
+            setTimeout(() => {
+                messageBox.classList.add('hidden');
+            }, 3000);
+        }
+
+        function setFilter(filter) {
+            currentFilter = filter;
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                btn.classList.remove('bg-primary-blue', 'text-white');
+                btn.classList.add('bg-gray-200', 'text-gray-700', 'hover:bg-gray-300');
+            });
+            document.getElementById(`filter-${filter}`).classList.remove('bg-gray-200', 'text-gray-700', 'hover:bg-gray-300');
+            document.getElementById(`filter-${filter}`).classList.add('bg-primary-blue', 'text-white');
+            renderTasks();
+        }
+
+        function updateTaskCounts() {
+            const pendingCount = tasks.filter(t => !t.isCompleted).length;
+            document.getElementById('totalTasksCount').innerHTML = `<i class="bi bi-list-task mr-1"></i> Total ECs: ${tasks.length}`;
+            document.getElementById('pendingTasksCount').innerHTML = `<i class="bi bi-clock-fill mr-1"></i> Pendientes: ${pendingCount}`;
+        }
+
+        function renderTasks() {
+            const taskList = document.getElementById('taskList');
+            taskList.innerHTML = '';
+
+            let filteredTasks = tasks;
+            if (currentFilter === 'pending') {
+                filteredTasks = tasks.filter(t => !t.isCompleted);
+            } else if (currentFilter === 'completed') {
+                filteredTasks = tasks.filter(t => t.isCompleted);
+            }
+
+            filteredTasks.sort((a, b) => {
+                if (a.isCompleted !== b.isCompleted) {
+                    return a.isCompleted ? 1 : -1;
+                }
+                return new Date(a.dueDate) - new Date(b.dueDate);
+            });
+
+            if (filteredTasks.length === 0) {
+                const filterText = currentFilter === 'pending' ? 'pendientes' : (currentFilter === 'completed' ? 'aprobadas' : 'registradas');
+                taskList.innerHTML = `<div class="alert bg-white p-4 text-gray-500 rounded-lg shadow-md"><i class="bi bi-info-circle mr-2"></i> No hay Elementos de Configuración ${filterText} para mostrar.</div>`;
+                updateTaskCounts();
+                return;
+            }
+
+            filteredTasks.forEach(task => {
+                const isCompleted = task.isCompleted;
+                const taskClass = isCompleted ? 'task-completed' : 'task-pending';
+                const buttonColor = isCompleted ? 'bg-config-orange hover:bg-orange-600' : 'bg-success-green hover:bg-green-700';
+                const buttonIcon = isCompleted ? 'bi-arrow-counterclockwise' : 'bi-check-lg';
+                const buttonText = isCompleted ? 'Reabrir EC' : 'Aprobar/Línea Base';
+
+                const taskElement = `
+                            <div class="task-item p-4 flex items-center justify-between ${taskClass}">
+                                <div class="flex-grow min-w-0 pr-4">
+                                    ${isCompleted
+                        ? `<span class="task-title text-base font-medium">${task.title}</span><span class="ml-2 px-2 py-0.5 text-xs font-semibold rounded-full bg-success-green/20 text-success-green">Línea Base Aprobada</span>`
+                        : `<i class="bi bi-code-slash text-primary-blue mr-2"></i>
+                                                <strong class="task-title text-gray-900 text-base">EC #${task.id}: ${task.title}</strong>`
+                    }
+                                    <p class="text-xs text-gray-500 mt-1 truncate">Fecha de Control: ${task.dueDate}</p>
+                                    ${task.description ? `<p class="text-sm text-gray-600 mt-1">**Justificación del Cambio:** ${task.description}</p>` : ''}
+                                </div>
+
+                                <div class="flex space-x-2 flex-shrink-0">
+                                    <button onclick="toggleCompletion(${task.id})"
+                                                    class="text-white text-sm py-1 px-3 rounded-full ${buttonColor} transition duration-150">
+                                        <i class="bi ${buttonIcon}"></i> ${buttonText}
+                                    </button>
+
+                                    <button onclick="confirmDelete(${task.id})"
+                                                    class="bg-red-500 hover:bg-red-600 text-white text-sm py-1 px-3 rounded-full transition duration-150"
+                                                    title="Eliminar Elemento de Configuración">
+                                        <i class="bi bi-x-lg"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        `;
+                taskList.innerHTML += taskElement;
+            });
+            updateTaskCounts();
+        }
+
+        function addTask(e) {
+            e.preventDefault();
+
+            const title = document.getElementById('title').value.trim();
+            const description = document.getElementById('description').value.trim();
+            const dueDate = document.getElementById('dueDate').value;
+
+            const validationResult = TaskValidatorBLL.validateNewTask(title, dueDate);
+
+            if (!validationResult.success) {
+                showMessage(validationResult.message, 'warning');
+                return;
+            }
+
+            const newTask = {
+                id: nextId++,
+                title: title,
+                description: description || 'Sin justificación detallada.',
+                dueDate: dueDate,
+                isCompleted: false
+            };
+
+            tasks.push(newTask);
+
+            SCM_LoggerBLL.logAction('Desarrollador/Integrante', 'Añadir Elemento de Configuración (EC)', newTask.description, newTask.title);
+
+            document.getElementById('taskForm').reset();
+            renderTasks();
+            showMessage('Elemento de Configuración (EC) propuesto con éxito.', 'success');
+        }
+
+        function toggleCompletion(id) {
+            const task = tasks.find(t => t.id === id);
+            if (task) {
+                task.isCompleted = !task.isCompleted;
+
+                const status = task.isCompleted ? 'Completada (Línea Base Aprobada)' : 'Reabierta para Ajuste';
+                const role = task.isCompleted ? 'Gestor de Configuración' : 'Tester/Desarrollador';
+
+                SCM_LoggerBLL.logAction(role, `EC marcada como ${status}`, `Cambio de estado del Elemento de Configuración (ID ${id}).`, task.title);
+
+                renderTasks();
+                showMessage(`Estado de la tarea: ${status}.`, 'info');
+            }
+        }
+
+        function confirmDelete(id) {
+            if (window.confirm('ADVERTENCIA: ¿Está seguro de que desea eliminar este Elemento de Configuración? Esto representa un retroceso en la línea base.')) {
+                deleteTask(id);
+            }
+        }
+
+        function deleteTask(id) {
+            const initialLength = tasks.length;
+            const taskToDelete = tasks.find(t => t.id === id);
+
+            if (!taskToDelete) return;
+
+            tasks = tasks.filter(t => t.id !== id);
+
+            if (tasks.length < initialLength) {
+                SCM_LoggerBLL.logAction('Gestor de Configuración', 'Eliminar Elemento de Configuración (EC)', `Eliminación permanente del EC por decisión del equipo.`, taskToDelete.title);
+
+                renderTasks();
+                showMessage('Elemento de Configuración (EC) eliminado del control.', 'error');
+            }
+        }
+
+        window.onload = () => {
+            setFilter('all');
+            SCM_LoggerBLL.logAction('Sistema ACS', 'Inicialización de Línea Base', 'Carga de los Elementos de Configuración iniciales (Línea Base 3.0).', 'N/A');
+        };
+    </script>
+</body>
+</html>
